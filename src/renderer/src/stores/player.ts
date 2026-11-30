@@ -121,6 +121,8 @@ export const usePlayerStore = defineStore('player', () => {
       queue.value.splice(target, 1)
       index.value = -1
       playing.value = false
+      loading.value = false
+      error.value = ''
       currentTime.value = 0; duration.value = 0
       history = []; resetShuffle()
       if (wasPlaying && queue.value.length) void startAt(Math.min(target, queue.value.length - 1))

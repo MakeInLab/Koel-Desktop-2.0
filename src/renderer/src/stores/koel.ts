@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { KoelAlbum, KoelArtist, KoelCredentials, KoelPlaylist, KoelSession, KoelSong, KoelSearchResult } from '../../../shared/koel'
+import type { KoelAlbum, KoelArtist, KoelCredentials, KoelPageToken, KoelPlaylist, KoelSession, KoelSong, KoelSearchResult } from '../../../shared/koel'
 
 export const useKoelStore = defineStore('koel', () => {
   const session = ref<KoelSession | null>(null)
@@ -8,11 +8,12 @@ export const useKoelStore = defineStore('koel', () => {
   const albums = ref<KoelAlbum[]>([])
   const artists = ref<KoelArtist[]>([])
   const playlists = ref<KoelPlaylist[]>([])
-  const nextPage = ref<number | null>(null)
-  const albumNextPage = ref<number | null>(null)
-  const artistNextPage = ref<number | null>(null)
+  const nextPage = ref<KoelPageToken | null>(null)
+  const albumNextPage = ref<KoelPageToken | null>(null)
+  const artistNextPage = ref<KoelPageToken | null>(null)
   const total = ref<number | null>(null)
   const busy = ref(false)
+  const canRetryRestore = ref(false)
   const loadingSongs = ref(false)
   const loadingAlbums = ref(false)
   const loadingArtists = ref(false)
@@ -30,21 +31,25 @@ export const useKoelStore = defineStore('koel', () => {
     loadingSongs.value = false; loadingAlbums.value = false; loadingArtists.value = false; loadingPlaylists.value = false
   }
   async function restore(): Promise<void> {
+    if (busy.value || session.value || awaiting2FA.value) return
     busy.value = true
+    error.value = ''
+    canRetryRestore.value = false
     try { session.value = await window.desktop.koel.restore(); if (session.value) await refresh() }
-    catch (e) { error.value = message(e) } finally { busy.value = false }
+    catch (e) { error.value = message(e); canRetryRestore.value = true }
+    finally { busy.value = false }
   }
   async function login(credentials: KoelCredentials): Promise<boolean> {
     busy.value = true; error.value = ''
     try {
       const response = await window.desktop.koel.login(credentials)
       if (response.kind === 'two-factor') { awaiting2FA.value = true; return false }
-      session.value = response.session; awaiting2FA.value = false; await refresh(); return true
+      session.value = response.session; awaiting2FA.value = false; canRetryRestore.value = false; await refresh(); return true
     } catch (e) { error.value = message(e); return false } finally { busy.value = false }
   }
   async function verify(code: string): Promise<boolean> {
     busy.value = true; error.value = ''
-    try { session.value = await window.desktop.koel.verifyTwoFactor(code); awaiting2FA.value = false; await refresh(); return true }
+    try { session.value = await window.desktop.koel.verifyTwoFactor(code); awaiting2FA.value = false; canRetryRestore.value = false; await refresh(); return true }
     catch (e) { error.value = message(e); return false } finally { busy.value = false }
   }
   async function refresh(): Promise<void> {
@@ -121,7 +126,7 @@ export const useKoelStore = defineStore('koel', () => {
     finally { awaiting2FA.value = false; error.value = ''; busy.value = false }
   }
   return { session, songs, albums, artists, playlists, nextPage, albumNextPage, artistNextPage, total,
-    busy, loadingSongs, loadingAlbums, loadingArtists, loadingPlaylists, awaiting2FA, error, connected,
+    busy, canRetryRestore, loadingSongs, loadingAlbums, loadingArtists, loadingPlaylists, awaiting2FA, error, connected,
     restore, login, verify, refresh, more, moreAlbums, moreArtists, fetchPlaylists, createPlaylist, addPlaylistSongs, removePlaylistSongs, collectionSongs, search, logout }
 })
 function mergeById<T extends {id: string}>(existing: T[], incoming: T[]): T[] {

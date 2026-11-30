@@ -45,7 +45,7 @@ Un client musical de bureau élégant, personnalisable et indépendant, pour Win
 
 **Également inclus :**
 
-- Connexion à votre serveur **Koel** avec prise en charge du streaming de **Koel 9.15.0 Plus**.
+- Connexion à votre serveur **Koel 9.15.0** (y compris Plus) ou **Koel 10.0.0**. Koel 9.15 utilise un jeton audio dédié et Koel 10 fournit des URL de lecture signées.
 - Ajout rapide du morceau en cours à une playlist et actualisation à l'ouverture des playlists.
 - **Discord Rich Presence** facultatif, avec activité « Écoute ».
 - Fenêtre redimensionnable, état maximisé mémorisé et barres de défilement sombres.
@@ -79,6 +79,8 @@ npm run dev
 ```
 
 Pour la connexion, utilisez l'adresse HTTPS de votre serveur Koel (HTTP local autorisé pour `localhost`).
+
+Si le serveur est momentanément inaccessible au démarrage, la session mémorisée est conservée. Utilisez **Réessayer la session mémorisée** dans **Paramètres** lorsque le serveur est de nouveau disponible.
 
 <details>
 <summary><strong>Electron ne démarre pas sur Windows ?</strong></summary>

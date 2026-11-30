@@ -1,7 +1,7 @@
 import { app, net, safeStorage } from 'electron'
 import { readFile, writeFile, unlink, rename } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { KoelCredentials, KoelSession, KoelLoginResult, KoelPage, KoelSong, KoelAlbum, KoelArtist, KoelPlaylist, KoelCatalogPage, KoelSearchResult } from '../../shared/koel'
+import type { KoelCredentials, KoelSession, KoelLoginResult, KoelPage, KoelPageToken, KoelSong, KoelAlbum, KoelArtist, KoelPlaylist, KoelCatalogPage, KoelSearchResult } from '../../shared/koel'
 
 type LoginBody = { token?: unknown; 'audio-token'?: unknown; two_factor?: unknown; login_token?: unknown }
 type Auth = { baseUrl: string; email: string; token: string; audioToken: string | null; user: KoelSession['user']; version: string | null }
@@ -9,6 +9,12 @@ let current: Auth | null = null
 let pending: { baseUrl: string; email: string; loginToken: string; remember: boolean } | null = null
 let rememberLogin = false
 const MAX_BODY = 12 * 1024 * 1024
+class KoelHttpError extends Error {
+  constructor(readonly status: number) {
+    super(status === 401 ? 'Authentification refusée ou session expirée (401).' : `Erreur Koel : HTTP ${status}.`)
+  }
+}
+
 function storagePath(): string { return join(app.getPath('userData'), 'koel-session.enc') }
 function baseUrl(value: string): string {
   const u = new URL(value.trim())
@@ -29,8 +35,7 @@ async function request<T>(base: string, path: string, method = 'GET', token?: st
       redirect: 'error', signal: AbortSignal.timeout(20000)
     })
   } catch { throw new Error('Connexion au serveur impossible (réseau, certificat ou délai).') }
-  if (response.status === 401) throw new Error('Authentification refusée ou session expirée (401).')
-  if (!response.ok) throw new Error(`Erreur Koel : HTTP ${response.status}.`)
+  if (!response.ok) throw new KoelHttpError(response.status)
   const size = Number(response.headers.get('content-length') || 0)
   if (size > MAX_BODY) throw new Error('Réponse trop volumineuse.')
   // Limit bytes *while* downloading. Content-Length can be absent or dishonest.
@@ -96,15 +101,38 @@ async function activate(base: string, email: string, token: string, audioToken: 
 export async function restoreSession(): Promise<KoelSession | null> {
   if (current) return publicSession(current)
   if (!safeStorage.isEncryptionAvailable()) return null
+  let encrypted: Buffer
   try {
-    const encrypted = await readFile(storagePath())
+    encrypted = await readFile(storagePath())
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw new Error('Impossible de lire la session mémorisée.', { cause: error })
+  }
+
+  let saved: { url: string; email: string; token: string; audioToken: string | null }
+  try {
     if (encrypted.length === 0 || encrypted.length > 32 * 1024) throw new Error('Session enregistrée invalide.')
     const raw = asObject(JSON.parse(safeStorage.decryptString(encrypted)))
     if (typeof raw.url !== 'string' || typeof raw.email !== 'string' || typeof raw.token !== 'string' ||
         raw.email.length > 320 || raw.token.length < 8 || raw.token.length > 8192 ||
         (raw.audioToken != null && (typeof raw.audioToken !== 'string' || raw.audioToken.length > 8192))) throw new Error('Session enregistrée invalide.')
-    return await activate(baseUrl(raw.url), raw.email, raw.token, typeof raw.audioToken === 'string' ? raw.audioToken : null, true)
-  } catch { await forget(); return null }
+    saved = { url: baseUrl(raw.url), email: raw.email, token: raw.token, audioToken: typeof raw.audioToken === 'string' ? raw.audioToken : null }
+  } catch {
+    await forget()
+    return null
+  }
+
+  try {
+    current = await getSession(saved.url, saved.email, saved.token, saved.audioToken)
+    rememberLogin = true
+    return publicSession(current)
+  } catch (error) {
+    if (!(error instanceof KoelHttpError) || error.status !== 401) {
+      throw new Error('Impossible de restaurer la session mémorisée. Réessayez après avoir vérifié la connexion au serveur Koel.', { cause: error })
+    }
+    await forget()
+    return null
+  }
 }
 export async function login(credentials: KoelCredentials): Promise<KoelLoginResult> {
   if (!credentials || typeof credentials.url !== 'string' || typeof credentials.email !== 'string' || typeof credentials.password !== 'string' || typeof credentials.remember !== 'boolean') throw new Error('Identifiants invalides.')
@@ -211,28 +239,50 @@ function responseItem(raw: unknown, label: string): unknown {
   throw new Error(`${label} Koel introuvable ou réponse inattendue.`)
 }
 function auth(): Auth { if (!current) throw new Error('Connectez-vous au serveur Koel.'); return current }
-function validPage(page: number): void { if (!Number.isInteger(page) || page < 1 || page > 10000) throw new Error('Numéro de page invalide.') }
-function validCatalogPageSize(size: number): void { if (!Number.isInteger(size) || size < 1 || size > 100) throw new Error('Taille de page invalide.') }
-function parsePage<T>(raw: unknown, page: number, parse: (value: unknown) => T | null): KoelCatalogPage<T> {
+function hasCursorPagination(version: string | null): boolean {
+  return Number(/^v?(\d+)(?:\.|$)/i.exec(version?.trim() ?? '')?.[1]) >= 10
+}
+
+function validCursor(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,16384}$/.test(value)
+}
+
+async function loadPage<T>(
+  a: Auth, endpoint: 'songs' | 'albums' | 'artists', page: KoelPageToken, perPage: number,
+  parse: (value: unknown) => T | null
+): Promise<KoelCatalogPage<T>> {
+  if (!Number.isInteger(perPage) || perPage < 1 || perPage > 100) throw new Error('Taille de page invalide.')
+  const query = new URLSearchParams()
+  if (validCursor(page)) {
+    query.set('cursor', page)
+  } else if (typeof page === 'number' && Number.isInteger(page) && page >= 1 && page <= 10000) {
+    if (page === 1 && hasCursorPagination(a.version)) query.set('cursor', '')
+    else {
+      query.set('per_page', String(perPage))
+      query.set('page', String(page))
+    }
+  } else {
+    throw new Error('Page Koel invalide.')
+  }
+  const raw = await request<unknown>(a.baseUrl, `${endpoint}?${query}`, 'GET', a.token)
   const object = asObject(raw)
   if (!Array.isArray(object.data)) throw new Error('Format de réponse Koel non reconnu.')
   const items = object.data.map(parse).filter((item): item is T => item !== null)
   const links = asObject(object.links), meta = asObject(object.meta)
-  // Koel supports page-based pagination; an empty link means the last page.
-  const nextPage = typeof links.next === 'string' && links.next ? page + 1 : null
+  let nextPage: KoelPageToken | null = null
+  if (query.has('cursor') || 'next_cursor' in meta) {
+    if (meta.next_cursor !== null && !validCursor(meta.next_cursor)) throw new Error('Curseur de pagination Koel invalide.')
+    if (meta.next_cursor !== page) nextPage = meta.next_cursor
+  } else if (typeof page === 'number' && typeof links.next === 'string' && links.next) {
+    nextPage = page + 1
+  }
   return { items, nextPage, total: typeof meta.total === 'number' ? meta.total : null }
 }
-export async function loadAlbums(page: number, perPage = 10): Promise<KoelCatalogPage<KoelAlbum>> {
-  validPage(page)
-  validCatalogPageSize(perPage)
-  const a = auth()
-  return parsePage(await request<unknown>(a.baseUrl, `albums?per_page=${perPage}&page=${page}`, 'GET', a.token), page, parseAlbum)
+export async function loadAlbums(page: KoelPageToken, perPage = 10): Promise<KoelCatalogPage<KoelAlbum>> {
+  return loadPage(auth(), 'albums', page, perPage, parseAlbum)
 }
-export async function loadArtists(page: number, perPage = 10): Promise<KoelCatalogPage<KoelArtist>> {
-  validPage(page)
-  validCatalogPageSize(perPage)
-  const a = auth()
-  return parsePage(await request<unknown>(a.baseUrl, `artists?per_page=${perPage}&page=${page}`, 'GET', a.token), page, parseArtist)
+export async function loadArtists(page: KoelPageToken, perPage = 10): Promise<KoelCatalogPage<KoelArtist>> {
+  return loadPage(auth(), 'artists', page, perPage, parseArtist)
 }
 export async function loadPlaylists(): Promise<KoelPlaylist[]> {
   const a = auth()
@@ -303,22 +353,22 @@ function searchResponseItems(raw: unknown, kind: 'songs' | 'albums' | 'artists')
 
 /** Search the actual catalogue when a server's instant-search endpoint is missing or incomplete. */
 async function searchCatalogFallback<T extends {id: string}>(
-  kind: 'albums' | 'artists', query: string, parse: (raw: unknown) => T | null,
+  a: Auth, kind: 'albums' | 'artists', query: string, parse: (raw: unknown) => T | null,
   matches: (item: T, query: string) => boolean
 ): Promise<{ items: T[]; complete: boolean }> {
-  const a = auth()
   const items: T[] = []
   const ids = new Set<string>()
   // Avoid unbounded requests on very large libraries. Warn rather than silently
   // claiming zero results if the scan did not reach the last page.
   const MAX_SEARCH_PAGES = 30
-  for (let page = 1; page <= MAX_SEARCH_PAGES; page++) {
-    const raw = await request<unknown>(a.baseUrl, `${kind}?per_page=100&page=${page}`, 'GET', a.token)
-    const parsed = parsePage(raw, page, parse)
+  let page: KoelPageToken = 1
+  for (let scanned = 0; scanned < MAX_SEARCH_PAGES; scanned++) {
+    const parsed: KoelCatalogPage<T> = await loadPage(a, kind, page, 100, parse)
     for (const item of parsed.items) {
       if (matches(item, query) && !ids.has(item.id)) { ids.add(item.id); items.push(item) }
     }
-    if (!parsed.nextPage) return { items, complete: true }
+    if (parsed.nextPage === null) return { items, complete: true }
+    page = parsed.nextPage
   }
   return { items, complete: false }
 }
@@ -348,7 +398,7 @@ export async function search(query: string): Promise<KoelSearchResult> {
   const fallbackTasks: Promise<void>[] = []
   if (!albums.length) fallbackTasks.push((async () => {
     try {
-      const fallback = await searchCatalogFallback('albums', needle, parseAlbum,
+      const fallback = await searchCatalogFallback(a, 'albums', needle, parseAlbum,
         (item, term) => item.name.toLocaleLowerCase().includes(term) || item.artist.toLocaleLowerCase().includes(term))
       albums = fallback.items
       if (!fallback.complete) warnings.push('Recherche d’albums partielle : la bibliothèque est trop grande.')
@@ -356,7 +406,7 @@ export async function search(query: string): Promise<KoelSearchResult> {
   })())
   if (!artists.length) fallbackTasks.push((async () => {
     try {
-      const fallback = await searchCatalogFallback('artists', needle, parseArtist,
+      const fallback = await searchCatalogFallback(a, 'artists', needle, parseArtist,
         (item, term) => item.name.toLocaleLowerCase().includes(term))
       artists = fallback.items
       if (!fallback.complete) warnings.push('Recherche d’artistes partielle : la bibliothèque est trop grande.')
@@ -368,16 +418,8 @@ export async function search(query: string): Promise<KoelSearchResult> {
   return { songs, albums, artists, warnings }
 }
 
-export async function loadSongs(page: number): Promise<KoelPage> {
-  if (!current) throw new Error('Connectez-vous au serveur Koel.')
-  if (!Number.isInteger(page) || page < 1 || page > 10000) throw new Error('Numéro de page invalide.')
-  const raw = asObject(await request<unknown>(current.baseUrl, `songs?per_page=50&page=${page}`, 'GET', current.token))
-  if (!Array.isArray(raw.data)) throw new Error('Format de la bibliothèque Koel non reconnu.')
-  const songs = raw.data.map(toSong).filter((s): s is KoelSong => s !== null)
-  const meta = asObject(raw.meta)
-  const links = asObject(raw.links)
-  const nextPage = typeof links.next === 'string' && links.next ? page + 1 : null
-  const total = typeof meta.total === 'number' ? meta.total : null
+export async function loadSongs(page: KoelPageToken): Promise<KoelPage> {
+  const { items: songs, nextPage, total } = await loadPage(auth(), 'songs', page, 50, toSong)
   return { songs, nextPage, total }
 }
 export async function logout(): Promise<void> {
@@ -423,7 +465,7 @@ export async function getPlayUrl(songId: string): Promise<string> {
   } catch (error) {
     // The metadata route can exist while the newer play-url route does not.
     // Only fallback for a missing endpoint AND when a scoped audio token exists.
-    if (!(error instanceof Error) || !error.message.includes('HTTP 404')) throw error
+    if (!(error instanceof KoelHttpError) || error.status !== 404) throw error
     if (!a.audioToken) throw new Error('Route de lecture signée absente (404) et aucun jeton audio disponible. Déconnectez-vous puis reconnectez-vous pour réessayer.')
     return legacyPlayUrl(a, songId)
   }

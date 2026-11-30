@@ -2,7 +2,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, useKoelStore } from '../stores/koel'
-import type { KoelAlbum, KoelArtist, KoelCatalogPage } from '../../../shared/koel'
+import type { KoelAlbum, KoelArtist, KoelCatalogPage, KoelPageToken } from '../../../shared/koel'
 import MediaGrid from '../components/MediaGrid.vue'
 
 const route = useRoute(), router = useRouter(), koel = useKoelStore(), filter = ref('')
@@ -17,15 +17,13 @@ function showNotice(value: string): void {
 const kind = computed(() => route.path === '/albums' ? 'albums' : route.path === '/artists' ? 'artists' : 'playlists')
 const title = computed(() => kind.value === 'albums' ? 'Albums' : kind.value === 'artists' ? 'Artistes' : 'Playlists')
 const PAGE_SIZE = 10
-// The ordinary browse requests return 10 items. A separate, larger catalogue
-// page is used only for filtering, so matches hidden in later pages can be found
-// without dozens of clicks on "Charger plus".
+// Request larger batches for filtering on servers that honor per_page.
 const SEARCH_PAGE_SIZE = 100
 const MAX_SEARCH_PAGES_PER_RUN = 30
 const visibleCount = ref(PAGE_SIZE)
 const filtering = computed(() => kind.value !== 'playlists' && !!filter.value.trim())
 const filterMatches = ref<(KoelAlbum | KoelArtist)[]>([])
-const filteredNextPage = ref<number | null>(null)
+const filteredNextPage = ref<KoelPageToken | null>(null)
 const loadingFiltered = ref(false)
 const searchError = ref('')
 const loading = computed(() => kind.value === 'albums' ? koel.loadingAlbums : kind.value === 'artists' ? koel.loadingArtists : koel.loadingPlaylists)
