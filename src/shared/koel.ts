@@ -26,5 +26,6 @@ export interface KoelDesktopAPI {
   loadCollectionSongs(type: 'albums' | 'artists' | 'playlists', id: string): Promise<KoelSong[]>
   search(query: string): Promise<KoelSearchResult>
   getPlayUrl(songId: string): Promise<string>
+  registerPlay(songId: string): Promise<void>
   logout(): Promise<void>
 }

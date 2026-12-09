@@ -24,6 +24,7 @@ export const usePlayerStore = defineStore('player', () => {
   const hasNext = computed(() => index.value >= 0 && queue.value.length > 1 && (repeat.value === 'all' || shuffle.value || index.value + 1 < queue.value.length))
   const upcoming = computed(() => queue.value.slice(Math.max(0, index.value + 1)))
   let generation = 0
+  let pendingPlay: { generation: number; songId: string } | null = null
   let bag: number[] = []
   let history: number[] = []
   let priority: number[] = []
@@ -34,7 +35,22 @@ export const usePlayerStore = defineStore('player', () => {
     currentTime.value = Number.isFinite(audio.currentTime) ? audio.currentTime : 0
     duration.value = Number.isFinite(audio.duration) ? audio.duration : (currentSong.value?.duration ?? 0)
   }
-  audio.addEventListener('timeupdate', updatePosition)
+  function registerPlayIfEligible(): void {
+    if (!pendingPlay || pendingPlay.generation !== generation || !Number.isFinite(duration.value) || duration.value <= 0) return
+    // The browser reports intervals actually played, so forward seeks do not count as listening.
+    const played = audio.played
+    let listened = 0
+    for (let index = 0; index < played.length; index++) listened += played.end(index) - played.start(index)
+    if (listened < duration.value / 4) return
+
+    const { songId } = pendingPlay
+    pendingPlay = null
+    // A failed response may follow a successful write. Do not retry the increment.
+    void window.desktop.koel.registerPlay(songId).catch(() => {
+      console.warn('Impossible de confirmer l’enregistrement de cette écoute auprès de Koel.')
+    })
+  }
+  audio.addEventListener('timeupdate', () => { updatePosition(); registerPlayIfEligible() })
   audio.addEventListener('durationchange', updatePosition)
   audio.addEventListener('loadedmetadata', updatePosition)
   audio.addEventListener('play', () => { playing.value = true; updateMediaSession() })
@@ -78,6 +94,7 @@ export const usePlayerStore = defineStore('player', () => {
       const signedUrl = await window.desktop.koel.getPlayUrl(song.id)
       if (requestId !== generation) return
       audioEngine.load(signedUrl)
+      pendingPlay = { generation: requestId, songId: song.id }
       await audioEngine.play()
     } catch (e) {
       if (requestId === generation) { playing.value = false; error.value = errorMessage(e) }
@@ -152,7 +169,7 @@ export const usePlayerStore = defineStore('player', () => {
     if (!currentSong.value || loading.value) return
     if (audio.paused) {
       error.value = ''
-      try { if (!audio.getAttribute('src') || audio.error) await startAt(index.value, false); else await audioEngine.play() }
+      try { if (!audio.getAttribute('src') || audio.error || audio.ended) await startAt(index.value, false); else await audioEngine.play() }
       catch (e) { error.value = errorMessage(e) }
     } else audioEngine.pause()
   }
@@ -183,6 +200,7 @@ export const usePlayerStore = defineStore('player', () => {
     else seek(0)
   }
   async function onEnded(): Promise<void> {
+    registerPlayIfEligible()
     if (repeat.value === 'one') { await startAt(index.value, false); return }
     const chosen = nextIndex()
     if (chosen !== -1) await startAt(chosen)

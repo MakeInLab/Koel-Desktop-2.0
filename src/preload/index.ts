@@ -54,6 +54,7 @@ const desktop: DesktopAPI = {
     loadCollectionSongs: (type, id) => ipcRenderer.invoke('koel:collection-songs', type, id),
     search: query => ipcRenderer.invoke('koel:search', query),
     getPlayUrl: songId => ipcRenderer.invoke('koel:play-url', songId),
+    registerPlay: songId => ipcRenderer.invoke('koel:register-play', songId),
     logout: () => ipcRenderer.invoke('koel:logout')
   }
 }

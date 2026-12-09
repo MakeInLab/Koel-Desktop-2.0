@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, session, Tray, Menu, nativeImage, globalShortcut, screen, Notification } from 'electron'
 import { join } from 'node:path'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { login, verifyTwoFactor, loadSongs, getPlayUrl, logout, restoreSession, loadAlbums, loadArtists, loadPlaylists, loadCollectionSongs, loadCollectionDetails, search, createPlaylist, addPlaylistSongs, removePlaylistSongs } from './services/koel'
+import { login, verifyTwoFactor, loadSongs, getPlayUrl, registerPlay, logout, restoreSession, loadAlbums, loadArtists, loadPlaylists, loadCollectionSongs, loadCollectionDetails, search, createPlaylist, addPlaylistSongs, removePlaylistSongs } from './services/koel'
 import { configureDiscord, stopDiscord, updateDiscord, getDiscordStatus, setDiscordStatusListener } from './services/discord'
 import { checkAppUpdate, openLatestAppRelease } from './services/app-updates'
 import type { DesktopSettings, PlayerAction, PresenceSnapshot } from '../shared/native'
@@ -352,6 +352,7 @@ app.whenReady().then(() => {
   handle('koel:collection-details', loadCollectionDetails)
   handle('koel:search', search)
   handle('koel:play-url', getPlayUrl)
+  handle('koel:register-play', registerPlay)
   handle('koel:logout', logout)
   createWindow()
   setupTray()

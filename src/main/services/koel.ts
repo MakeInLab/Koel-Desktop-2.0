@@ -9,6 +9,7 @@ let current: Auth | null = null
 let pending: { baseUrl: string; email: string; loginToken: string; remember: boolean } | null = null
 let rememberLogin = false
 const MAX_BODY = 12 * 1024 * 1024
+const SONG_ID_PATTERN = /^[a-f0-9-]{36}$/i
 class KoelHttpError extends Error {
   constructor(readonly status: number) {
     super(status === 401 ? 'Authentification refusée ou session expirée (401).' : `Erreur Koel : HTTP ${status}.`)
@@ -428,6 +429,12 @@ export async function logout(): Promise<void> {
   if (auth) { try { await request<unknown>(auth.baseUrl, 'me', 'DELETE', auth.token) } catch { /* Local logout must work without network */ } }
 }
 
+export async function registerPlay(songId: string): Promise<void> {
+  const a = auth()
+  if (typeof songId !== 'string' || !SONG_ID_PATTERN.test(songId)) throw new Error('Identifiant de morceau Koel invalide.')
+  await request<unknown>(a.baseUrl, 'interaction/play', 'POST', a.token, { song: songId })
+}
+
 /**
  * Koel <= 9.15 uses GET /play/{id}?api_token=<audio-token>.
  * The audio token is deliberately scoped to audio (not the full API bearer token).
@@ -455,7 +462,7 @@ function legacyPlayUrl(a: Auth, songId: string): string {
 }
 export async function getPlayUrl(songId: string): Promise<string> {
   if (!current) throw new Error('Connectez-vous au serveur Koel.')
-  if (typeof songId !== 'string' || !/^[a-f0-9-]{36}$/i.test(songId)) throw new Error('Identifiant de morceau Koel invalide.')
+  if (typeof songId !== 'string' || !SONG_ID_PATTERN.test(songId)) throw new Error('Identifiant de morceau Koel invalide.')
   const a = current
   // Version 9.15 (Plus inclus) has no /api/songs/{id}/play-url endpoint.
   if (/^v?9(?:\.|$)/i.test(a.version?.trim() ?? '')) return legacyPlayUrl(a, songId)

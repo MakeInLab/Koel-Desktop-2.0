@@ -46,6 +46,24 @@ function createService(version, handle, savedSession) {
 
 const saved = JSON.stringify({ url: base, email: credentials.email, token: apiToken, audioToken })
 
+test('play registration posts the song ID to the authenticated Koel server', async () => {
+  for (const version of ['9.15.0', '10.0.0']) {
+    const { service, requests } = createService(version, (endpoint, _url, options) => {
+      if (endpoint !== 'interaction/play') return
+      assert.deepEqual(JSON.parse(options.body), { song: songId })
+      return { play_count: 1 }
+    })
+    await assert.rejects(service.registerPlay(songId), /Connectez-vous/)
+    await service.login(credentials)
+    await assert.rejects(service.registerPlay('invalid'), /Identifiant/)
+    assert.equal(requests.some(({ url }) => url.pathname.endsWith('/interaction/play')), false)
+    await service.registerPlay(songId)
+    assert.equal(requests.at(-1).method, 'POST')
+    assert.equal(requests.at(-1).url.href, base + '/api/interaction/play')
+    assert.equal(requests.at(-1).headers.Authorization, `Bearer ${apiToken}`)
+  }
+})
+
 test('session survives a failed startup and can be retried', async () => {
   let offline = true
   const { service, storage } = createService('10.0.0', () => {
