@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from './AppIcon.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useKoelStore, message } from '../stores/koel'
 import type { KoelSong } from '../../../shared/koel'
@@ -74,24 +75,24 @@ async function createAndAdd(): Promise<void> {
 <template>
   <div ref="root" class="playlist-menu-root" @click.stop @keydown.esc.stop.prevent="close" @keydown.stop>
     <button type="button" class="playlist-menu-trigger" :class="{ 'playlist-trigger-compact': compact }" :disabled="!koel.connected" :aria-label="`Ajouter ${song.title} à une playlist`" :aria-expanded="open" aria-haspopup="true" :title="`Ajouter « ${song.title} » à une playlist`" @click.stop="toggle">
-      <span class="playlist-plus-icon">＋</span><span v-if="!compact">Playlist</span>
+      <AppIcon name="plus" class="playlist-plus-icon" /><span v-if="!compact">Playlist</span>
     </button>
     <span v-if="feedback && !open" class="playlist-menu-feedback" role="status">{{ feedback }}</span>
     <Teleport to="body">
     <div v-if="open" ref="panel" class="playlist-menu-panel" :style="panelStyle" role="dialog" :aria-label="`Ajouter ${song.title} à une playlist`" @click.stop @keydown.esc.stop.prevent="close" @keydown.stop>
-      <div class="playlist-menu-header"><strong>Ajouter à une playlist</strong><button type="button" aria-label="Fermer le menu" @click.stop="close">×</button></div>
+      <div class="playlist-menu-header"><strong>Ajouter à une playlist</strong><button type="button" aria-label="Fermer le menu" @click.stop="close"><AppIcon name="cross" :size="16" /></button></div>
       <p class="playlist-menu-song" :title="song.title">{{ song.title }} · {{ song.artist }}</p>
-      <label class="playlist-menu-search"><span>⌕</span><input v-model="filter" placeholder="Rechercher une playlist…" aria-label="Rechercher une playlist" /></label>
+      <label class="playlist-menu-search"><AppIcon name="search" :size="16" /><input v-model="filter" placeholder="Rechercher une playlist…" aria-label="Rechercher une playlist" /></label>
       <p v-if="loading" class="playlist-menu-muted">Actualisation des playlists…</p>
       <div class="playlist-menu-items">
-        <button v-for="playlist in available" :key="playlist.id" type="button" :disabled="busy" @click.stop="add(playlist.id)"><span class="playlist-menu-icon">♫</span><span>{{ playlist.name }}</span><span class="playlist-menu-arrow">＋</span></button>
+        <button v-for="playlist in available" :key="playlist.id" type="button" :disabled="busy" @click.stop="add(playlist.id)"><span class="playlist-menu-icon"><AppIcon name="list" :size="15" /></span><span>{{ playlist.name }}</span><AppIcon name="plus" class="playlist-menu-arrow" :size="16" /></button>
         <p v-if="!loading && !available.length" class="playlist-menu-muted">Aucune playlist modifiable.</p>
       </div>
       <form v-if="creating" class="playlist-menu-new" @submit.prevent="createAndAdd">
         <input v-model="newName" maxlength="191" required autofocus placeholder="Nom de la playlist" aria-label="Nom de la nouvelle playlist" />
         <button type="submit" :disabled="busy || !newName.trim()">{{busy ? 'Création…' : 'Créer et ajouter'}}</button>
       </form>
-      <button v-else type="button" class="playlist-menu-create" @click.stop="creating = true">＋ Créer une playlist</button>
+      <button v-else type="button" class="playlist-menu-create" @click.stop="creating = true"><AppIcon name="plus" :size="16" /> Créer une playlist</button>
       <p v-if="error" class="playlist-menu-error" role="alert">{{ error }}</p>
     </div>
     </Teleport>

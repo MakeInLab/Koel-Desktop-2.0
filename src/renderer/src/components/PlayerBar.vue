@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from './AppIcon.vue'
 import { computed } from 'vue'
 import { usePlayerStore } from '../stores/player'
 import Artwork from './Artwork.vue'
@@ -26,14 +27,14 @@ function toggleMute(): void {
     <header class="mini-widget-header title-drag">
       <div class="mini-widget-brand mini-drag-surface"><span class="mini-live-dot" aria-hidden="true"></span> KOEL <span class="mini-widget-subtitle">MINI PLAYER</span></div>
       <div class="mini-widget-window no-drag">
-        <button class="mini-window-icon" title="Réduire dans la barre des tâches" aria-label="Réduire" @click="minimizeWindow">−</button>
+        <button class="mini-window-icon" title="Réduire dans la barre des tâches" aria-label="Réduire" @click="minimizeWindow"><AppIcon name="minus" :size="16" /></button>
         <button class="mini-window-icon" title="Revenir à la bibliothèque" aria-label="Restaurer la fenêtre" @click="closeMini">▢</button>
-        <button class="mini-window-icon mini-close" title="Fermer Koel Desktop" aria-label="Fermer" @click="closeWindow">×</button>
+        <button class="mini-window-icon mini-close" title="Fermer Koel Desktop" aria-label="Fermer" @click="closeWindow"><AppIcon name="cross" :size="16" /></button>
       </div>
     </header>
     <div class="mini-widget-track mini-drag-surface" title="Maintenez ici pour déplacer le mini-lecteur">
       <Artwork v-if="player.currentSong" :src="player.currentSong.cover" :color="player.currentSong.color" :label="`Pochette de ${player.currentSong.album}`" size="60px" />
-      <div v-else class="mini-placeholder" aria-hidden="true">♫</div>
+      <div v-else class="mini-placeholder" aria-hidden="true"><AppIcon name="placeholder" :size="27" /></div>
       <div class="mini-widget-info mini-drag-surface">
         <strong :title="player.currentSong?.title || ''">{{ player.currentSong?.title || 'Aucun morceau' }}</strong>
         <span :title="player.currentSong?.artist || ''">{{ player.currentSong?.artist || 'Ouvrez votre bibliothèque' }}</span>
@@ -63,9 +64,9 @@ function toggleMute(): void {
     <div v-if="props.miniMode" class="mini-floating-head">
       <div class="mini-floating-title">Koel Mini Player</div>
       <div class="mini-window-actions no-drag">
-        <button class="mini-window-btn" aria-label="Réduire" title="Réduire" @click="minimizeWindow">-</button>
+        <button class="mini-window-btn" aria-label="Réduire" title="Réduire" @click="minimizeWindow"><AppIcon name="minus" :size="16" /></button>
         <button class="mini-window-btn" :title="'Revenir à la bibliothèque'" :aria-label="'Revenir à la bibliothèque'" @click="closeMini">▢</button>
-        <button class="mini-window-btn mini-window-btn-close" aria-label="Fermer" title="Fermer" @click="closeWindow">✕</button>
+        <button class="mini-window-btn mini-window-btn-close" aria-label="Fermer" title="Fermer" @click="closeWindow"><AppIcon name="cross" :size="16" /></button>
       </div>
     </div>
 
@@ -102,8 +103,8 @@ function toggleMute(): void {
       <input aria-label="Volume" type="range" min="0" max="100" v-model.number="player.volume" />
       <span>{{ player.volume }}%</span>
       <PlaylistMenu v-if="player.currentSong" :song="player.currentSong" compact placement="top" />
-      <RouterLink v-if="!props.miniMode" to="/queue" class="queue-size" :title="`${player.queue.length} morceaux dans la file`">☷ {{ player.queue.length }}</RouterLink>
-      <button v-if="!props.miniMode" class="mini-open" type="button" :title="'Mode mini-lecteur'" :aria-label="'Mode mini-lecteur'" @click="openMini">▣</button>
+      <RouterLink v-if="!props.miniMode" to="/queue" class="queue-size" :title="`${player.queue.length} morceaux dans la file`"><AppIcon name="list" :size="16" /> {{ player.queue.length }}</RouterLink>
+      <button v-if="!props.miniMode" class="mini-open" type="button" :title="'Mode mini-lecteur'" :aria-label="'Mode mini-lecteur'" @click="openMini"><AppIcon name="grid" :size="17" /></button>
     </div>
   </footer>
 </template>

@@ -15,7 +15,7 @@ function go(id: string): void { void router.push(`/${props.kind}/${encodeURIComp
 <template>
   <div class="album-grid media-grid">
     <button v-for="item in items" :key="item.id" class="album-tile" @click="go(item.id)" :aria-label="`Ouvrir ${item.name}`">
-      <Artwork :src="image(item)" :label="`Pochette de ${name(item)}`" size="100%" :symbol="kind === 'artists' ? '♬' : '♫'" />
+      <Artwork :src="image(item)" :label="`Pochette de ${name(item)}`" size="100%" :fallback="kind === 'artists' ? 'user' : kind === 'playlists' ? 'list' : 'placeholder'" />
       <strong>{{name(item)}}</strong><span>{{secondary(item)}}</span>
     </button>
   </div>

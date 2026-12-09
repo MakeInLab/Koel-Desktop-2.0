@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '../components/AppIcon.vue'
 import { onUnmounted, ref, watch } from 'vue'
 import MediaGrid from '../components/MediaGrid.vue'
 import SongRows from '../components/SongRows.vue'
@@ -26,7 +27,7 @@ onUnmounted(() => { epoch++; if (timer) clearTimeout(timer) })
   <div class="page-title"><span class="eyebrow">RECHERCHE KOEL</span><h1>Trouvez votre prochain morceau</h1><p>La recherche interroge tout le catalogue de votre serveur.</p></div>
   <div v-if="!koel.connected" class="empty-panel">Connectez-vous dans <RouterLink to="/settings">Paramètres</RouterLink> pour rechercher.</div>
   <template v-else>
-    <label class="search search-global"><span>⌕</span><input v-model="term" autofocus placeholder="Rechercher un titre, un album ou un artiste…" aria-label="Rechercher sur Koel" maxlength="150" /></label>
+    <label class="search search-global"><AppIcon name="search" /><input v-model="term" autofocus placeholder="Rechercher un titre, un album ou un artiste…" aria-label="Rechercher sur Koel" maxlength="150" /></label>
     <p v-if="error" class="notice" role="alert">{{error}}</p>
     <p v-if="loading" class="empty" role="status">Recherche sur Koel…</p>
     <p v-else-if="term.trim().length < 2" class="empty">Saisissez au moins deux caractères.</p>

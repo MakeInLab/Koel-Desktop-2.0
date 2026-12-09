@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '../components/AppIcon.vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, useKoelStore } from '../stores/koel'
@@ -128,7 +129,7 @@ async function createPlaylist(): Promise<void> {
   <div class="page-title"><span class="eyebrow">VOTRE MUSIQUE</span><h1>{{title}}</h1><p>Explorez {{kind === 'playlists' ? 'vos playlists Koel' : `vos ${title.toLowerCase()}`}}.</p></div>
   <div v-if="!koel.connected" class="empty-panel">Connectez votre serveur dans <RouterLink to="/settings">Paramètres</RouterLink> pour accéder à votre musique.</div>
   <template v-else>
-    <div v-if="kind === 'playlists'" class="playlist-create-bar"><button class="primary-btn" @click="showCreate = !showCreate; mutationError = ''">{{showCreate ? 'Annuler' : '＋ Créer une playlist'}}</button></div>
+    <div v-if="kind === 'playlists'" class="playlist-create-bar"><button class="primary-btn" @click="showCreate = !showCreate; mutationError = ''"><AppIcon v-if="!showCreate" name="plus" :size="16" />{{showCreate ? 'Annuler' : 'Créer une playlist'}}</button></div>
     <form v-if="kind === 'playlists' && showCreate" class="playlist-create-form" @submit.prevent="createPlaylist">
       <label>Nom de la playlist<input v-model.trim="createName" maxlength="191" required placeholder="Ma nouvelle playlist" /></label>
       <label>Description (facultative)<textarea v-model="createDescription" maxlength="2000" rows="2" placeholder="Quelques mots sur cette sélection…"></textarea></label>
@@ -136,7 +137,7 @@ async function createPlaylist(): Promise<void> {
     </form>
     <p v-if="mutationError" class="notice" role="alert">{{mutationError}}</p>
     <p v-if="notice" class="playlist-success" role="status">{{notice}}</p>
-    <div class="library-tools"><label class="search"><span>⌕</span><input v-model="filter" :placeholder="`Rechercher parmi les ${title.toLowerCase()}…`" :aria-label="`Filtrer les ${title.toLowerCase()}`" /></label><span class="count-pill">{{items.length}} {{kind === 'playlists' ? 'éléments' : 'affichés'}}</span></div>
+    <div class="library-tools"><label class="search"><AppIcon name="search" /><input v-model="filter" :placeholder="`Rechercher parmi les ${title.toLowerCase()}…`" :aria-label="`Filtrer les ${title.toLowerCase()}`" /></label><span class="count-pill">{{items.length}} {{kind === 'playlists' ? 'éléments' : 'affichés'}}</span></div>
     <p v-if="searchError && filtering" class="notice" role="alert">Recherche interrompue : {{searchError}}</p>
     <p v-if="(loading || loadingFiltered) && !items.length" class="empty" role="status">{{filtering ? 'Recherche dans la bibliothèque…' : `Chargement des ${title.toLowerCase()}…`}}</p>
     <MediaGrid v-else :items="items" :kind="kind" :empty="filtering && filteredNextPage !== null ? 'Recherche partielle. Cliquez sur « Charger plus » pour continuer.' : filter ? 'Aucun élément ne correspond à ce filtre.' : 'Cette collection est vide.'" />

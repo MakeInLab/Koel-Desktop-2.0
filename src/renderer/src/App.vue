@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import AppIcon from './components/AppIcon.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import PlayerBar from './components/PlayerBar.vue'
 import { usePreferencesStore } from './stores/preferences'
 import { useKoelStore } from './stores/koel'
 import { usePlayerStore } from './stores/player'
+import { useAppUpdatesStore } from './stores/app-updates'
 import type { PresenceSnapshot } from '../../shared/native'
 import { APP_VERSION } from '../../shared/version'
 
@@ -12,6 +14,7 @@ const route = useRoute()
 const preferences = usePreferencesStore()
 const koel = useKoelStore()
 const player = usePlayerStore()
+const appUpdates = useAppUpdatesStore()
 const platform = ref('desktop')
 const version = ref<string>(APP_VERSION)
 const maximized = ref(false)
@@ -60,6 +63,7 @@ onMounted(async () => {
     const info = await window.desktop.getInfo()
     platform.value = info.platform
     version.value = info.version
+    void appUpdates.check()
     await koel.restore()
     sendPlayback()
   } catch {
@@ -79,16 +83,21 @@ const pageTitle = computed(() => {
       <div class="brand"><div class="brand-icon">♫</div><div><strong>koel<span>.</span></strong><small>DESKTOP 2.0</small></div></div>
       <div class="side-label">EXPLORER</div>
       <nav class="navigation" aria-label="Navigation principale">
-        <RouterLink to="/" class="nav-link"><span>⌂</span> Accueil</RouterLink>
-        <RouterLink to="/search" class="nav-link"><span>⌕</span> Recherche</RouterLink>
-        <RouterLink to="/library" class="nav-link"><span>▤</span> Bibliothèque</RouterLink>
-        <RouterLink to="/albums" class="nav-link"><span>▣</span> Albums</RouterLink>
-        <RouterLink to="/artists" class="nav-link"><span>♬</span> Artistes</RouterLink>
-        <RouterLink to="/playlists" class="nav-link" @click="() => { if (route.path === '/playlists') void koel.fetchPlaylists() }"><span>☷</span> Playlists</RouterLink>
-        <RouterLink to="/queue" class="nav-link"><span>≡</span> File de lecture</RouterLink>
+        <RouterLink to="/" class="nav-link"><AppIcon name="home" :size="22" /> Accueil</RouterLink>
+        <RouterLink to="/search" class="nav-link"><AppIcon name="search" :size="22" /> Recherche</RouterLink>
+        <RouterLink to="/library" class="nav-link"><AppIcon name="archive" :size="22" /> Bibliothèque</RouterLink>
+        <RouterLink to="/albums" class="nav-link"><AppIcon name="gallery" :size="22" /> Albums</RouterLink>
+        <RouterLink to="/artists" class="nav-link"><AppIcon name="users" :size="22" /> Artistes</RouterLink>
+        <RouterLink to="/playlists" class="nav-link" @click="() => { if (route.path === '/playlists') void koel.fetchPlaylists() }"><AppIcon name="list" :size="22" /> Playlists</RouterLink>
+        <RouterLink to="/queue" class="nav-link"><AppIcon name="menu" :size="22" /> File de lecture</RouterLink>
       </nav>
       <div class="side-label side-label-secondary">APPLICATION</div>
-      <nav class="navigation"><RouterLink to="/settings" class="nav-link"><span>⚙</span> Paramètres</RouterLink></nav>
+      <nav class="navigation">
+        <RouterLink to="/settings" class="nav-link">
+          <AppIcon name="gears" :size="22" /> Paramètres
+          <small v-if="appUpdates.result?.status === 'available'">Mise à jour</small>
+        </RouterLink>
+      </nav>
       <div class="sidebar-bottom"><span class="status-dot" :style="{ background: koel.connected ? '#4fd9a2' : 'var(--user-accent)' }"></span> {{ koel.connected ? koel.session?.url : 'Non connecté' }} <small>{{ platform }} · v{{ version }}</small></div>
     </aside>
 
@@ -96,13 +105,13 @@ const pageTitle = computed(() => {
       <header class="top-bar title-bar-shell">
         <div class="breadcrumb title-drag">MUSIQUE <span>/</span> <b>{{ pageTitle }}</b></div>
         <div class="top-right no-drag">
-          <RouterLink to="/search" class="top-search" aria-label="Rechercher dans Koel">⌕ Rechercher</RouterLink>
+          <RouterLink to="/search" class="top-search" aria-label="Rechercher dans Koel"><AppIcon name="search" :size="15" /> Rechercher</RouterLink>
           <RouterLink to="/settings" class="demo-pill">● {{ koel.connected ? koel.session?.user.name : 'Se connecter' }}</RouterLink>
           <div class="avatar">{{ koel.session?.user.name?.slice(0,1).toUpperCase() ?? 'K' }}</div>
           <div class="window-controls">
-            <button class="window-btn" aria-label="Réduire" title="Réduire" @click="minimizeWindow">-</button>
+            <button class="window-btn" aria-label="Réduire" title="Réduire" @click="minimizeWindow"><AppIcon name="minus" :size="16" /></button>
             <button class="window-btn" :aria-label="maximized ? 'Restaurer la fenêtre' : 'Agrandir'" :title="maximized ? 'Restaurer la fenêtre' : 'Agrandir'" @click="maximizeWindow">{{ maximized ? '❐' : '▢' }}</button>
-            <button class="window-btn window-btn-close" aria-label="Fermer" title="Fermer" @click="closeWindow">✕</button>
+            <button class="window-btn window-btn-close" aria-label="Fermer" title="Fermer" @click="closeWindow"><AppIcon name="cross" :size="16" /></button>
           </div>
         </div>
       </header>

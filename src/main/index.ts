@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { login, verifyTwoFactor, loadSongs, getPlayUrl, logout, restoreSession, loadAlbums, loadArtists, loadPlaylists, loadCollectionSongs, loadCollectionDetails, search, createPlaylist, addPlaylistSongs, removePlaylistSongs } from './services/koel'
 import { configureDiscord, stopDiscord, updateDiscord, getDiscordStatus, setDiscordStatusListener } from './services/discord'
+import { checkAppUpdate, openLatestAppRelease } from './services/app-updates'
 import type { DesktopSettings, PlayerAction, PresenceSnapshot } from '../shared/native'
 
 // Discord public Application ID: shared by all Koel Desktop installations.
@@ -335,6 +336,8 @@ app.whenReady().then(() => {
   function handle(channel: string, fn: (...args: any[]) => Promise<unknown>): void {
     ipcMain.handle(channel, (event, ...args: unknown[]) => { if (!trusted(event)) throw new Error('IPC unauthorized'); return fn(...args) })
   }
+  handle('desktop:check-app-update', checkAppUpdate)
+  handle('desktop:open-latest-app-release', openLatestAppRelease)
   handle('koel:restore', restoreSession)
   handle('koel:login', login)
   handle('koel:verify2fa', verifyTwoFactor)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '../components/AppIcon.vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Artwork from '../components/Artwork.vue'
@@ -55,10 +56,10 @@ async function removeSong(song: KoelSong): Promise<void> {
 function playAll(): void { if (songs.value.length) void player.playQueue(songs.value, 0) }
 </script>
 <template>
-  <RouterLink :to="`/${kind}`" class="text-link">← Retour aux {{kind}}</RouterLink>
+  <RouterLink :to="`/${kind}`" class="text-link"><AppIcon name="arrow-left" :size="16" /> Retour aux {{kind}}</RouterLink>
   <div class="collection-hero">
     <Artwork :src="cover" :label="`Pochette : ${name}`" size="180px" />
-    <div><span class="eyebrow">{{kind === 'albums' ? 'ALBUM' : kind === 'artists' ? 'ARTISTE' : 'PLAYLIST'}}</span><h1>{{name}}</h1><p>{{subtitle}}</p><p class="muted">{{songs.length}} titres</p><button class="primary-btn" :disabled="!songs.length" @click="playAll">▶ Tout écouter</button></div>
+    <div><span class="eyebrow">{{kind === 'albums' ? 'ALBUM' : kind === 'artists' ? 'ARTISTE' : 'PLAYLIST'}}</span><h1>{{name}}</h1><p>{{subtitle}}</p><p class="muted">{{songs.length}} titres</p><button class="primary-btn" :disabled="!songs.length" @click="playAll"><AppIcon name="play" :size="16" /> Tout écouter</button></div>
   </div>
   <p v-if="mutationError" class="notice" role="alert">{{mutationError}}</p>
   <p v-if="mutationNotice" class="playlist-success" role="status">{{mutationNotice}}</p>

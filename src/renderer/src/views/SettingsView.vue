@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import AppIcon from '../components/AppIcon.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { usePreferencesStore, accents, surfaces } from '../stores/preferences'
 import type { AccentColor, SurfaceStyle } from '../stores/preferences'
 import { useKoelStore } from '../stores/koel'
 import { usePlayerStore } from '../stores/player'
+import { useAppUpdatesStore } from '../stores/app-updates'
 import type { DesktopSettings, DiscordStatus } from '../../../shared/native'
 import type { GPUStatus } from '../../../shared/desktop'
 import { APP_NAME, APP_VERSION } from '../../../shared/version'
 const preferences = usePreferencesStore(), koel = useKoelStore(), player = usePlayerStore()
+const appUpdates = useAppUpdatesStore()
 const accentOptions = Object.keys(accents) as AccentColor[]
 const surfaceOptions = Object.keys(surfaces) as SurfaceStyle[]
 const url = ref('https://'), email = ref(''), password = ref(''), remember = ref(true), otp = ref('')
@@ -49,8 +52,33 @@ async function saveNative(): Promise<void> {
 </script>
 <template>
   <div class="page-title"><span class="eyebrow">PERSONNALISATION</span><h1>Paramètres</h1><p>Configurez votre expérience Koel Desktop.</p></div>
+  <section class="settings-card">
+    <div>
+      <h2>Mises à jour de {{ APP_NAME }}</h2>
+      <p>Version installée v{{ APP_VERSION }}</p>
+    </div>
+    <div role="status">
+      <p v-if="appUpdates.checking">Vérification en cours…</p>
+      <p v-else-if="appUpdates.result?.status === 'available'">
+        La version <b>v{{ appUpdates.result.latestVersion }}</b> est disponible.
+      </p>
+      <p v-else-if="!appUpdates.error && appUpdates.result?.status === 'up-to-date'">Koel Desktop est à jour.</p>
+      <p v-else-if="!appUpdates.error && appUpdates.result?.status === 'ahead'">
+        Votre version est plus récente que la dernière version stable publiée (v{{ appUpdates.result.latestVersion }}).
+      </p>
+    </div>
+    <p v-if="appUpdates.error" class="notice" role="alert">{{ appUpdates.error }}</p>
+    <div class="update-actions">
+      <button type="button" class="secondary-btn" :disabled="appUpdates.checking" @click="appUpdates.check()">
+        Vérifier les mises à jour
+      </button>
+      <button v-if="appUpdates.result?.status === 'available'" type="button" class="secondary-btn" @click="appUpdates.openRelease()">
+        Ouvrir la page de téléchargement
+      </button>
+    </div>
+  </section>
   <section class="settings-card"><div><h2>Serveur Koel</h2><p>Connexion directe à votre instance Koel via HTTPS.</p></div>
-    <div v-if="koel.connected" class="connection-status"><strong>✓ Connecté : {{koel.session?.user.name}}</strong><small>{{koel.session?.email}} · {{koel.session?.url}} · {{koel.session?.version ?? 'Version inconnue'}}</small><button class="secondary-btn" :disabled="koel.busy" @click="disconnect">Se déconnecter</button></div>
+    <div v-if="koel.connected" class="connection-status"><strong><AppIcon name="check" :size="16" /> Connecté : {{koel.session?.user.name}}</strong><small>{{koel.session?.email}} · {{koel.session?.url}} · {{koel.session?.version ?? 'Version inconnue'}}</small><button class="secondary-btn" :disabled="koel.busy" @click="disconnect">Se déconnecter</button></div>
     <form v-else-if="!koel.awaiting2FA" class="connection-form" @submit.prevent="connect"><label>URL du serveur <input v-model.trim="url" type="url" required placeholder="https://music.exemple.fr" autocomplete="url" /></label><label>Email <input v-model.trim="email" type="email" required autocomplete="username" /></label><label>Mot de passe <input v-model="password" type="password" required autocomplete="current-password" /></label><label class="remember"><input v-model="remember" type="checkbox" /> Mémoriser la session lorsque le chiffrement système est disponible</label><button class="primary-btn" type="submit" :disabled="koel.busy">{{koel.busy ? 'Connexion…' : 'Se connecter'}}</button></form>
     <form v-else class="connection-form" @submit.prevent="verify"><p>Vérification à deux facteurs demandée par Koel.</p><label>Code de vérification <input v-model.trim="otp" required autocomplete="one-time-code" /></label><button class="primary-btn" type="submit" :disabled="koel.busy">{{koel.busy ? 'Vérification…' : 'Valider le code'}}</button><button class="secondary-btn" type="button" @click="koel.awaiting2FA=false">Retour</button></form>
     <button v-if="koel.canRetryRestore && !koel.awaiting2FA" type="button" class="secondary-btn" :disabled="koel.busy" @click="koel.restore()">Réessayer la session mémorisée</button>
@@ -63,7 +91,7 @@ async function saveNative(): Promise<void> {
       <p class="muted">Utilisée pour les boutons, les liens, le lecteur et les sélections.</p>
       <div class="appearance-swatches" role="group" aria-label="Couleur d'accentuation">
         <button v-for="key in accentOptions" :key="key" type="button" class="appearance-swatch" :class="{ 'is-selected': preferences.accent === key }" :aria-pressed="preferences.accent === key" :title="accents[key].label" @click="preferences.accent = key">
-          <span class="appearance-swatch-dot" :style="{ background: accents[key].main }"><span v-if="preferences.accent === key" aria-hidden="true">✓</span></span>
+          <span class="appearance-swatch-dot" :style="{ background: accents[key].main }"><AppIcon v-if="preferences.accent === key" name="check" /></span>
           <span>{{ accents[key].label }}</span>
         </button>
       </div>
@@ -74,7 +102,7 @@ async function saveNative(): Promise<void> {
       <div class="appearance-themes" role="group" aria-label="Ambiance de l'interface">
         <button v-for="key in surfaceOptions" :key="key" type="button" class="appearance-theme" :class="{ 'is-selected': preferences.surface === key }" :aria-pressed="preferences.surface === key" @click="preferences.surface = key">
           <span class="appearance-theme-preview" :style="{ background: surfaces[key].base, borderColor: surfaces[key].border }"><i :style="{ background: surfaces[key].sidebar }"></i><b :style="{ background: surfaces[key].panel }"></b></span>
-          <span>{{ surfaces[key].label }}</span><span v-if="preferences.surface === key" class="appearance-theme-check" aria-hidden="true">✓</span>
+          <span>{{ surfaces[key].label }}</span><AppIcon v-if="preferences.surface === key" name="check" class="appearance-theme-check" />
         </button>
       </div>
     </div>
@@ -89,7 +117,7 @@ async function saveNative(): Promise<void> {
   <section class="settings-card"><div><h2>Windows et intégration système</h2><p>Des options natives facultatives, qui peuvent dépendre des autorisations Windows.</p></div>
     <label class="setting-option"><div><strong>Touches multimédias globales</strong><small>Lecture/pause, suivant et précédent (si non réservées par Windows ou une autre application)</small></div><input v-model="native.mediaKeys" type="checkbox" /></label>
     <label class="setting-option"><div><strong>Notifications de changement de morceau</strong><small>Affiche titre et artiste dans les notifications Windows</small></div><input v-model="native.notifications" type="checkbox" /></label>
-    <p class="muted">Le bouton ✕ ferme complètement Koel Desktop, arrête la lecture et quitte Discord Rich Presence. Le bouton - réduit simplement la fenêtre.</p>
+    <p class="muted">Le bouton Fermer quitte Koel Desktop, arrête la lecture et désactive la présence Discord. Le bouton Réduire place la fenêtre dans la barre des tâches.</p>
     <button class="secondary-btn" @click="openMini()">Activer le mode mini-lecteur</button>
   </section>
   <section class="settings-card"><div><h2>Discord Rich Presence</h2><p>Afficher publiquement le morceau écouté sur votre profil Discord. Désactivé par défaut.</p></div>
@@ -100,5 +128,13 @@ async function saveNative(): Promise<void> {
     <p class="muted">Si Discord est connecté mais qu’aucune activité ne s’affiche, démarrez la lecture et activez le partage d’activité dans les paramètres de confidentialité Discord.</p>
     <button class="primary-btn" @click="saveNative">Enregistrer les paramètres natifs</button><p v-if="nativeStatus" class="notice" role="status">{{nativeStatus}}</p>
   </section>
-  <section class="settings-card"><div><h2>À propos</h2><p>{{ APP_NAME }} - v{{ APP_VERSION }}</p></div><p class="muted">Prise en charge des API de Koel 9.15.0 et 10.0.0.</p><p class="muted">Accélération matérielle : activée lorsque le GPU et ses pilotes sont pris en charge par Chromium.</p><p v-if="gpuStatus" class="muted">Diagnostic GPU - Composition : {{ gpuStatus.compositing }} · Rendu : {{ gpuStatus.rasterization }}</p></section>
+  <section class="settings-card"><div><h2>À propos</h2></div><p class="muted">Prise en charge des API de Koel 9.15.0 et 10.0.0.</p><p class="muted">Accélération matérielle : activée lorsque le GPU et ses pilotes sont pris en charge par Chromium.</p><p v-if="gpuStatus" class="muted">Diagnostic GPU - Composition : {{ gpuStatus.compositing }} · Rendu : {{ gpuStatus.rasterization }}</p></section>
 </template>
+
+<style scoped>
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+</style>

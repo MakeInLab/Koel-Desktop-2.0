@@ -3,6 +3,8 @@ import type { DesktopAPI } from '../shared/desktop'
 import type { PlayerAction, PresenceSnapshot, DiscordStatus } from '../shared/native'
 const desktop: DesktopAPI = {
   getInfo: () => ipcRenderer.invoke('desktop:info'),
+  checkAppUpdate: () => ipcRenderer.invoke('desktop:check-app-update'),
+  openLatestAppRelease: () => ipcRenderer.invoke('desktop:open-latest-app-release'),
   getGPUStatus: () => ipcRenderer.invoke('desktop:gpu-status'),
   minimize: () => ipcRenderer.send('desktop:window', 'minimize'),
   toggleMaximize: () => ipcRenderer.send('desktop:window', 'maximize'),
