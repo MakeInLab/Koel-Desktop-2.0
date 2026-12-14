@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '../components/AppIcon.vue'
-import { ref } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { useDiscordStore } from '../stores/discord'
 import { usePreferencesStore, accents, surfaces } from '../stores/preferences'
 import type { AccentColor, SurfaceStyle } from '../stores/preferences'
 import { useKoelStore } from '../stores/koel'
@@ -9,6 +10,13 @@ import { useAppUpdatesStore } from '../stores/app-updates'
 import { APP_NAME, APP_VERSION } from '../../../shared/version'
 const preferences = usePreferencesStore(), koel = useKoelStore(), player = usePlayerStore()
 const appUpdates = useAppUpdatesStore()
+const discord = useDiscordStore()
+let discordTimer: number | undefined
+onMounted(() => {
+  void discord.refresh()
+  discordTimer = window.setInterval(() => { void discord.refresh() }, 3000)
+})
+onUnmounted(() => window.clearInterval(discordTimer))
 const accentOptions = Object.keys(accents) as AccentColor[]
 const surfaceOptions = Object.keys(surfaces) as SurfaceStyle[]
 const url = ref('https://'), email = ref(''), password = ref(''), remember = ref(true), otp = ref('')
@@ -83,6 +91,20 @@ async function disconnect(): Promise<void> { player.detachServer(); await koel.l
       <label class="setting-option"><div><strong>Réduire les animations</strong><small>Limite les transitions et les effets de mouvement</small></div><input type="checkbox" v-model="preferences.reducedMotion" /></label>
     </div>
     <div class="appearance-footer"><span class="muted">Préférences enregistrées automatiquement.</span><button type="button" class="secondary-btn" @click="preferences.resetAppearance()">Rétablir l'apparence par défaut</button></div>
+  </section>
+  <section class="settings-card">
+    <div><h2>Discord Rich Presence</h2>
+      <p>Ouvrez Discord sur cet ordinateur pour partager votre écoute. En pause, l’activité disparaît.</p>
+    </div>
+    <label class="setting-option">
+      <div><strong>Afficher ma musique sur Discord</strong>
+        <small>Partage le titre, l’artiste, l’album et la progression sur votre profil. Les pochettes et les liens Koel restent privés.</small>
+      </div>
+      <input type="checkbox" :checked="discord.enabled" :disabled="discord.busy"
+        @change="discord.setEnabled(($event.target as HTMLInputElement).checked)" />
+    </label>
+    <p class="muted" role="status">{{ discord.message }}</p>
+    <p v-if="discord.error" class="notice" role="alert">{{ discord.error }}</p>
   </section>
   <section class="settings-card"><div><h2>Audio natif Rust</h2>
     <p>Décodage Symphonia et sortie système par Rodio et CPAL. Limite de 128 Mio par morceau pour cette version de test.</p></div>

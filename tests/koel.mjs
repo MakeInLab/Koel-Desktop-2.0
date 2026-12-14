@@ -67,3 +67,20 @@ test('Koel 10 search follows catalog cursors when searching albums by artist', a
   assert.deepEqual(result.albums.map(album => album.name), ['Second album'])
   assert.deepEqual(result.warnings, [])
 })
+
+test('resume sends only the Koel 10 playback status and leaves the queue untouched', async () => {
+  for (const version of ['10.0.0','9.15.0']) {
+    const calls = []
+    const service = loadSource('src/renderer/src/services/catalog.ts', {
+      './ipc': {async api(op, args) {
+        if (op === 'login') return {kind:'connected',session:{url:base,version}}
+        calls.push([op,args])
+      }}
+    })
+    await service.login(credentials)
+    await service.savePlaybackStatus(songId, 17)
+    assert.deepEqual(calls, version === '9.15.0' ? [] : [
+      ['catalog',{path:'queue/playback-status',method:'PUT',body:{song:songId,position:17}}]
+    ])
+  }
+})

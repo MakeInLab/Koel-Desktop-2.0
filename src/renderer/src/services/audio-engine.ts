@@ -12,6 +12,6 @@ export type Progress = {
 
 export const audioEngine = {
   subscribe: (fn: (value: Progress) => void) => listen<Progress>('progress', e => fn(e.payload)),
-  send: (id: number, action: 'start'|'stop'|'resume'|'pause'|'seek'|'volume', value?: number, song?: string) =>
-    invoke<void>('playback', {id, action, song, value})
+  send: (id: number, action: 'start'|'stop'|'resume'|'pause'|'seek'|'volume', value?: number, song?: string, metadata?: { title: string; artist: string; album: string; duration: number }) =>
+    invoke<void>('playback', {id, action, song, value, metadata})
 }

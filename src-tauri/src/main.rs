@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use koel_engine::{
     audio::{Command, Player},
+    discord::{Metadata, Presence},
     vault::{FileVault, SystemVault},
     Account, Result, Shared,
 };
@@ -12,11 +13,16 @@ use tauri::{AppHandle, Emitter, Manager, State};
 async fn api(
     account: State<'_, Shared>,
     player: State<'_, Mutex<Player>>,
+    presence: State<'_, Presence>,
     op: String,
     args: Value,
 ) -> Result<Value> {
     let account = account.inner().clone();
+    if op == "discord" {
+        return Ok(json!(presence.configure(args["enabled"].as_bool())));
+    }
     if op == "logout" {
+        presence.stop();
         player.lock().unwrap().stop()
     }
     tauri::async_runtime::spawn_blocking(move || dispatch(account, &op, args))
@@ -78,8 +84,10 @@ fn playback(
     id: u64,
     action: String,
     song: Option<String>,
+    metadata: Option<Metadata>,
     value: Option<f64>,
 ) -> Result<()> {
+    let presence = app.state::<Presence>().inner().clone();
     let mut p = player.lock().unwrap();
     let v = value.unwrap_or_default();
     match action.as_str() {
@@ -88,17 +96,17 @@ fn playback(
                 .try_lock()
                 .map_err(|_| "Connexion en cours.")?
                 .active()?;
-            p.start(
-                id,
-                session,
-                song.ok_or("Morceau absent.")?,
-                v as f32,
-                move |progress| {
-                    let _ = app.emit("progress", progress);
-                },
-            );
+            let song = song.ok_or("Morceau absent.")?;
+            presence.start(id, metadata);
+            p.start(id, session, song, v as f32, move |progress| {
+                presence.progress(&progress);
+                let _ = app.emit("progress", progress);
+            });
         }
-        "stop" => p.stop(),
+        "stop" => {
+            presence.stop();
+            p.stop()
+        }
         "pause" => p.control(id, Command::Pause),
         "resume" => p.control(id, Command::Resume),
         "seek" => p.control(id, Command::Seek(v)),
@@ -114,6 +122,7 @@ fn main() {
             app.manage(Shared::new(Mutex::new(Account::with_vault(vault))));
             Ok(())
         })
+        .manage(Presence::spawn())
         .manage(Mutex::new(Player::default()))
         .invoke_handler(tauri::generate_handler![api, playback])
         .run(tauri::generate_context!())

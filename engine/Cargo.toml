@@ -4,6 +4,7 @@ version = "0.8.0"
 edition = "2021"
 
 [dependencies]
+discord-rich-presence = "1.1.0"
 ring = "0.17.14"
 base64 = "0.22.1"
 tempfile = "3.27.0"

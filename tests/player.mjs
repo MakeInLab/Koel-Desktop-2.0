@@ -5,9 +5,9 @@ import { loadSource } from './helpers/load-source.mjs'
 
 const songs = [{id:'first', duration:100},{id:'second', duration:50}]
 function setup(t) {
-  const reports = [], commands = []
+  const positions = [], reports = [], commands = []
   let progress
-  globalThis.window = { desktop: { koel: { registerPlay: async song => reports.push(song) } } }
+  globalThis.window = { desktop: { koel: { savePlaybackStatus: async (...args) => positions.push(args), registerPlay: async song => reports.push(song) } } }
   t.after(() => { delete globalThis.window })
   const {usePlayerStore} = loadSource('src/renderer/src/stores/player.ts', {
     pinia, '../services/audio-engine': {audioEngine:{
@@ -16,8 +16,8 @@ function setup(t) {
     }}
   })
   const player = usePlayerStore(pinia.createPinia())
-  return {player, commands, reports, emit(id, listened, state='playing') {
-    progress({id, listened, state, position:80, duration:0})
+  return {player, commands, reports, positions, emit(id, listened, state='playing', position=80) {
+    progress({id, listened, state, position, duration:0})
   }}
 }
 test('native seeks and pauses do not trigger duplicate reports',async t=>{
@@ -59,4 +59,30 @@ test('repeat one gets a fresh playback generation',async t=>{
   await Promise.resolve()
   emit(2,26)
   assert.deepEqual(reports,['first','first'])
+})
+
+test('playback passes only display metadata to the native presence service',async t=>{
+  const {player,commands}=setup(t)
+  const song={id:'song',title:'Title',artist:'Artist',album:'Album',duration:42,cover:'https://private.example/artwork'}
+  await player.playQueue([song])
+  assert.deepEqual(commands.find(c=>c[1]==='start')[4],{
+    title:'Title',artist:'Artist',album:'Album',duration:42
+  })
+})
+
+test('Web resume is independent of play counts and ignores stale events', async t => {
+  const {player, positions, reports, emit} = setup(t)
+  await player.playQueue(songs)
+  emit(1,0,'playing',0.2)
+  await Promise.resolve()
+  emit(1,3,'playing',3)
+  emit(1,5,'playing',5.9)
+  await Promise.resolve()
+  emit(1,6,'paused',6.3)
+  emit(1,6,'paused',6.3)
+  await player.next()
+  emit(1,7,'playing',12)
+  emit(2,0,'playing',0)
+  assert.deepEqual(positions,[['first',0],['first',5],['first',6],['second',0]])
+  assert.deepEqual(reports,[])
 })

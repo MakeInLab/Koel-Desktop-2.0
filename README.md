@@ -21,7 +21,9 @@ Explorez vos albums, préparez vos playlists et gardez le mini-lecteur à porté
 Cette édition, nommée **Koel Desktop Native**, passe d’Electron à **Tauri 2**. L’interface reste en Vue 3 et le moteur audio tourne désormais en Rust. Symphonia décode les morceaux, puis Rodio et CPAL les envoient vers la sortie audio par défaut du système.
 
 - **Koel 9.15.0 et 10.0.0** — Le client utilise le jeton audio dédié de Koel 9.15 ou l’URL signée fournie par Koel 10.
+- **Reprise dans Koel Web 10** — Desktop envoie le titre et sa position au démarrage de la lecture, puis toutes les cinq secondes de progression et à la pause si la position a changé. Rechargez Koel Web avec le même compte pour retrouver le titre en pause. La file Web reste indépendante. En cas de lectures simultanées, le dernier appareil qui envoie sa position peut remplacer celle de l’autre.
 - **Statistiques d’écoute** — Le lecteur signale une écoute à Koel après 25 % du morceau réellement écouté. Les sauts dans la piste sont exclus.
+- **Discord Rich Presence** — Partagez le morceau en cours sur votre profil Discord depuis les paramètres. Cette option est désactivée par défaut.
 - **Reconnexion automatique** — La session est sauvegardée dans un fichier local chiffré si vous cochez **Rester connecté sur cet appareil**.
 - **Mises à jour du client** — Au démarrage, l’application recherche la dernière version stable publiée sur GitHub. Vous pouvez aussi lancer la vérification dans **Paramètres → Mises à jour de Koel Desktop 2.0**.
 
@@ -124,11 +126,23 @@ Pour un morceau de **quatre minutes**, l’écoute est déclarée après **une m
 
 Une fois le seuil atteint, le client envoie une seule requête `POST /api/interaction/play` pour cette lecture. Si la réponse se perd, il ne réessaie pas automatiquement afin d’éviter un double comptage.
 
+### Discord Rich Presence
+
+1. Lancez l’application de bureau Discord sur le même ordinateur.
+2. Ouvrez **Paramètres → Discord Rich Presence** dans Koel Desktop et cochez **Afficher ma musique sur Discord**.
+3. Lancez un morceau. La rubrique indique si Discord a reçu la demande. Si votre profil ne montre aucune activité, vérifiez les paramètres de confidentialité des activités dans Discord.
+
+Le lecteur indique le titre, l’artiste et l’album en mode « Écoute ». Lorsque la durée est connue, il envoie aussi les horaires de début et de fin pour afficher la progression. Une pause, la fin de la lecture, la déconnexion de Koel ou la désactivation du partage retire l’activité. La reprise et les changements de position actualisent la progression.
+
+Le choix est mémorisé sur cet appareil, y compris si vous changez de compte Koel. Sur un ordinateur partagé, désactivez cette option après utilisation. Les pochettes, les URL de diffusion et les identifiants Koel ne sont pas inclus dans les données de présence. Le client utilise l’identifiant Discord intégré à Koel Desktop. Aucun jeton Discord n’est demandé.
+
+Si Discord est fermé, la musique continue. Pendant la lecture, le client réessaie de joindre Discord après 15 secondes en cas d’échec. La connexion passe par le canal local de Discord Desktop.
+
 ### Limites actuelles
 
 - Le tampon peut conserver jusqu’à **128 Mio** de données compressées par morceau. Le téléchargement est limité à **180 secondes**. Avancer au-delà des données disponibles peut entraîner une attente.
 - Si vous changez de périphérique audio, relancez le morceau. Le choix de la sortie dans l’application, le fondu enchaîné, la lecture sans interruption et le mode hors connexion restent à développer.
-- Discord Rich Presence, les touches multimédias globales, les notifications système et l’icône de la zone de notification de l’édition Electron ne sont pas encore disponibles dans cette édition.
+- Les touches multimédias globales, les notifications système et l’icône de la zone de notification de l’édition Electron ne sont pas encore disponibles dans cette édition.
 
 ## Compilation
 

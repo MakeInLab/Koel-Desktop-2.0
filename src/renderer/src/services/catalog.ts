@@ -25,6 +25,10 @@ export async function logout() {
   activate(null)
   await api('logout')
 }
+export async function savePlaybackStatus(song: string, position: number) {
+  if (!current || /^v?9[.]/.test(current.version ?? '')) return
+  await request<void>('queue/playback-status', 'PUT', { song, position })
+}
 export function registerPlay(song: string) { return api<void>('report', { song }) }
 function request<T>(path: string, method = 'GET', body?: unknown) {
   return api<T>('catalog', {path, method, body})

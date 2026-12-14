@@ -30,6 +30,25 @@ export const usePlayerStore = defineStore('player', () => {
 
   let active = false
   let reported = false
+  let lastPosition = -1
+  let sending = false
+  let pending: { song: string; position: number; id: number } | null = null
+  async function sendLatestPosition() {
+    if (sending) return
+    sending = true
+    try {
+      while (pending) {
+        const update = pending
+        pending = null
+        if (update.id !== generation) continue
+        try {
+          await window.desktop.koel.savePlaybackStatus(update.song, update.position)
+        } catch {
+          console.warn('Impossible de synchroniser la position avec Koel.')
+        }
+      }
+    } finally { sending = false }
+  }
   const ready = audioEngine.subscribe(progress => {
     if (progress.id !== generation || !currentSong.value || !active) return
     loading.value = false
@@ -40,6 +59,15 @@ export const usePlayerStore = defineStore('player', () => {
       active = false
       error.value = progress.error || 'Lecture impossible.'
       return
+    }
+    if (progress.state === 'playing' || progress.state === 'paused') {
+      const second = Math.max(0, Math.floor(progress.position))
+      if (Number.isFinite(second) && second !== lastPosition &&
+          (lastPosition < 0 || !playing.value || second < lastPosition || second - lastPosition >= 5)) {
+        lastPosition = second
+        pending = { song: currentSong.value.id, position: second, id: generation }
+        void sendLatestPosition()
+      }
     }
     // Rust merges overlapping decoded ranges. Seeking never adds the skipped interval.
     if (!reported && duration.value > 0 && progress.listened >= duration.value / 4) {
@@ -90,8 +118,11 @@ export const usePlayerStore = defineStore('player', () => {
       await ready
       if (requestId !== generation) return
       active = true
+      lastPosition = -1
       reported = false
-      await audioEngine.send(requestId, 'start', volume.value / 100, song.id)
+      await audioEngine.send(requestId, 'start', volume.value / 100, song.id, {
+        title: song.title, artist: song.artist, album: song.album, duration: song.duration
+      })
     } catch (e) {
       if (requestId === generation) {
         active = playing.value = loading.value = false

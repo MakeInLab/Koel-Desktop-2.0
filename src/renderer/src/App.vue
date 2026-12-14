@@ -7,6 +7,7 @@ import { usePreferencesStore } from './stores/preferences'
 import { useKoelStore } from './stores/koel'
 import { usePlayerStore } from './stores/player'
 import { useAppUpdatesStore } from './stores/app-updates'
+import { useDiscordStore } from './stores/discord'
 import { APP_VERSION } from '../../shared/version'
 
 const route = useRoute()
@@ -14,6 +15,7 @@ const preferences = usePreferencesStore()
 const koel = useKoelStore()
 const player = usePlayerStore()
 const appUpdates = useAppUpdatesStore()
+const discord = useDiscordStore()
 const platform = ref('desktop')
 const version = ref<string>(APP_VERSION)
 const maximized = ref(false)
@@ -32,6 +34,7 @@ watch(() => koel.session, session => {
 })
 onUnmounted(() => { offMiniMode(); offMaximized() })
 onMounted(async () => {
+  void discord.restore()
   try {
     offMiniMode = window.desktop.native.onMiniMode(active => { miniMode.value = active })
     miniMode.value = await window.desktop.native.getMiniMode()

@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod discord;
 pub mod vault;
 use reqwest::{
     blocking::{Client, Response},
@@ -285,6 +286,15 @@ impl Session {
                 | ["albums" | "artists", _]
                 | ["albums" | "artists" | "playlists", _, "songs"],
             ) => Method::GET,
+            ("PUT", ["queue", "playback-status"]) if path == route => {
+                let data = body.as_ref().ok_or("Position absente.")?;
+                if !valid_id(data["song"].as_str().unwrap_or(""))
+                    || data["position"].as_u64().is_none()
+                {
+                    return Err("Position ou morceau invalide.".into());
+                }
+                Method::PUT
+            }
             ("POST", ["playlists"] | ["playlists", _, "songs"]) => Method::POST,
             ("DELETE", ["playlists", _, "songs"]) => Method::DELETE,
             _ => return Err("Opération non autorisée.".into()),
