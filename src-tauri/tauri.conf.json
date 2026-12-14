@@ -1,0 +1,64 @@
+{
+  "productName": "Koel Desktop Native",
+  "identifier": "fr.makeinlab.koeldesktop.native",
+  "version": "0.8.0",
+  "build": {
+    "beforeDevCommand": "npm run web",
+    "beforeBuildCommand": "npm run web",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Koel Desktop",
+        "width": 1180,
+        "height": 760,
+        "minWidth": 840,
+        "minHeight": 540,
+        "decorations": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: https: http://localhost:* http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'",
+      "capabilities": [
+        {
+          "identifier": "main",
+          "windows": [
+            "main"
+          ],
+          "permissions": [
+            "core:event:default",
+            "core:window:allow-minimize",
+            "core:window:allow-toggle-maximize",
+            "core:window:allow-is-maximized",
+            "core:window:allow-close",
+            "core:window:allow-start-dragging",
+            "core:window:allow-set-size",
+            "core:window:allow-inner-size",
+            "core:window:allow-set-min-size",
+            "core:window:allow-set-max-size",
+            "core:window:allow-set-always-on-top",
+            "core:window:allow-unmaximize",
+            "core:window:allow-maximize"
+          ]
+        }
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": [
+      "../resources/icon.png",
+      "../resources/icon.ico"
+    ],
+    "linux": {
+      "deb": {
+        "depends": [
+          "libasound2 | libasound2t64",
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0 | libgtk-3-0t64"
+        ]
+      }
+    }
+  }
+}

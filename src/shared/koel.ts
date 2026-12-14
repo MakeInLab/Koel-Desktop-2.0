@@ -5,7 +5,7 @@ export type KoelSong = { id: string; title: string; artist: string; album: strin
 export type KoelAlbum = { id: string; name: string; artist: string; artistId: string | null; year: number | null; cover: string | null }
 export type KoelArtist = { id: string; name: string; image: string | null }
 export type KoelPlaylist = { id: string; name: string; description: string; cover: string | null; smart: boolean; canEdit: boolean; canDelete: boolean; canAddSongs: boolean }
-export type KoelSession = { url: string; email: string; user: KoelUser; version: string | null }
+export type KoelSession = { remembered?: boolean; storageWarning?: string; url: string; email: string; user: KoelUser; version: string | null }
 export type KoelLoginResult = { kind: 'connected'; session: KoelSession } | { kind: 'two-factor'; message: string }
 export type KoelPageToken = number | string
 export type KoelPage = { songs: KoelSong[]; nextPage: KoelPageToken | null; total: number | null }
@@ -25,7 +25,6 @@ export interface KoelDesktopAPI {
   loadCollectionDetails(type: 'albums' | 'artists', id: string): Promise<KoelAlbum | KoelArtist>
   loadCollectionSongs(type: 'albums' | 'artists' | 'playlists', id: string): Promise<KoelSong[]>
   search(query: string): Promise<KoelSearchResult>
-  getPlayUrl(songId: string): Promise<string>
   registerPlay(songId: string): Promise<void>
   logout(): Promise<void>
 }

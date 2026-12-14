@@ -1,0 +1,43 @@
+name: Compiler Koel Desktop
+description: Vérifier la version, tester, compiler et conserver les fichiers de la plateforme
+inputs:
+  platform:
+    description: win ou linux
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: '24'
+        package-manager-cache: false
+    - name: Vérifier la version et le tag
+      id: version
+      shell: bash
+      run: |
+        npm run version:sync
+        version=$(node -p "require('./package.json').version")
+        if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+          echo "::error::Le tag doit correspondre à v$version dans src/shared/version.ts"
+          exit 1
+        fi
+        echo "number=$version" >> "$GITHUB_OUTPUT"
+    - name: Installer et tester
+      shell: bash
+      run: |
+        npm ci
+        npm run verify
+    - name: Compiler et préparer les téléchargements
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+      run: |
+        npm run "dist:$PLATFORM"
+        node scripts/collect-build.mjs "$PLATFORM"
+    - name: Conserver les fichiers
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      with:
+        name: Koel-Desktop-Native-v${{ steps.version.outputs.number }}-${{ runner.os }}-x64
+        path: artifacts/
+        if-no-files-found: error
+        retention-days: 30

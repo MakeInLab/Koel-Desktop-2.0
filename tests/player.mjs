@@ -3,99 +3,60 @@ import { test } from 'node:test'
 import * as pinia from 'pinia'
 import { loadSource } from './helpers/load-source.mjs'
 
-test('removing a song cancels pending playback and clears the loading indicator', async t => {
-  let resolveStream
-  let loadedUrl
-  globalThis.window = { desktop: { koel: {
-    getPlayUrl: () => new Promise(resolve => { resolveStream = resolve })
-  } } }
+const songs = [{id:'first', duration:100},{id:'second', duration:50}]
+function setup(t) {
+  const reports = [], commands = []
+  let progress
+  globalThis.window = { desktop: { koel: { registerPlay: async song => reports.push(song) } } }
   t.after(() => { delete globalThis.window })
-  const { usePlayerStore } = loadSource('src/renderer/src/stores/player.ts', {
-    pinia,
-    '../services/audio-engine': {
-      audioEngine: {
-        element: new EventTarget(),
-        reset() {},
-        setVolume() {},
-        load(url) { loadedUrl = url },
-        async play() {}
-      }
-    }
+  const {usePlayerStore} = loadSource('src/renderer/src/stores/player.ts', {
+    pinia, '../services/audio-engine': {audioEngine:{
+      async subscribe(fn) { progress = fn },
+      async send(...args) { commands.push(args) }
+    }}
   })
   const player = usePlayerStore(pinia.createPinia())
-  const first = { id: 'song-1', duration: 55 }
-  const second = { id: 'song-2', duration: 80 }
-  const firstPlayback = player.playQueue([first, second])
-  assert.equal(player.loading, true)
-  const completeFirstRequest = resolveStream
-
-  player.removeAt(0)
-  assert.equal(player.loading, false)
-  assert.equal(player.currentSong, null)
-  assert.equal(player.queue.length, 1)
-  const secondPlayback = player.select(second)
-  assert.equal(player.loading, true)
-
-  completeFirstRequest('https://music.example.test/stale')
-  await firstPlayback
-  assert.equal(loadedUrl, undefined)
-  assert.equal(player.loading, true)
-
-  resolveStream('https://music.example.test/current')
-  await secondPlayback
-  assert.equal(loadedUrl, 'https://music.example.test/current')
-  assert.equal(player.loading, false)
-  assert.equal(player.currentSong.id, second.id)
+  return {player, commands, reports, emit(id, listened, state='playing') {
+    progress({id, listened, state, position:80, duration:0})
+  }}
+}
+test('native seeks and pauses do not trigger duplicate reports',async t=>{
+  const {player, reports, emit, commands} = setup(t)
+  await player.playQueue(songs)
+  emit(1,5)
+  player.seek(80)
+  await player.toggle()
+  emit(1,5,'paused')
+  await player.toggle()
+  assert.deepEqual(commands.slice(-3).map(c=>c[1]),['seek','pause','resume'])
+  emit(1,24)
+  assert.deepEqual(reports,[])
+  emit(1,25)
+  emit(1,27)
+  emit(1,28,'ended')
+  await Promise.resolve()
+  assert.equal(player.currentSong.id,'second')
+  emit(1,35,'ended')
+  emit(2,13)
+  assert.deepEqual(reports,['first','second'])
 })
-
-test('only listened ranges count, with one registration per playback', async t => {
-  const registered = []
-  globalThis.window = { desktop: { koel: {
-    getPlayUrl: async id => `https://music.example.test/${id}`,
-    registerPlay: async id => { registered.push(id) }
-  } } }
-  t.after(() => { delete globalThis.window })
-  const audio = Object.assign(new EventTarget(), { currentTime: 0, duration: 100, paused: true, ended: false })
-  function setPlayed(ranges, position) {
-    audio.played = {
-      length: ranges.length,
-      start: index => ranges[index][0],
-      end: index => ranges[index][1]
-    }
-    audio.currentTime = position
-    audio.dispatchEvent(new Event('timeupdate'))
-  }
-  const { usePlayerStore } = loadSource('src/renderer/src/stores/player.ts', {
-    pinia,
-    '../services/audio-engine': {
-      audioEngine: {
-        element: audio,
-        setVolume() {},
-        reset() { setPlayed([], 0); audio.ended = false },
-        load(url) { audio.src = url },
-        async play() { audio.paused = false },
-        pause() { audio.paused = true }
-      }
-    }
-  })
-  audio.getAttribute = () => audio.src
-  const player = usePlayerStore(pinia.createPinia())
-  const song = { id: 'song-1', duration: 100 }
-
-  await player.playQueue([song])
-  setPlayed([[0, 5]], 80)
-  await player.toggle()
-  await player.toggle()
-  setPlayed([[0, 5], [80, 99]], 99)
-  assert.deepEqual(registered, [])
-  setPlayed([[0, 5], [80, 100]], 100)
-  setPlayed([[0, 5], [80, 100]], 100)
-  audio.dispatchEvent(new Event('ended'))
-  assert.deepEqual(registered, [song.id])
-
-  audio.ended = true
-  audio.paused = true
-  await player.toggle()
-  setPlayed([[0, 25]], 25)
-  assert.deepEqual(registered, [song.id, song.id])
+test('clearing while starting invalidates late events',async t=>{
+  const {player, commands, emit, reports}=setup(t)
+  const pending=player.playQueue(songs)
+  player.removeAt(0)
+  await pending
+  emit(1,45)
+  assert.equal(player.loading,false)
+  assert.equal(player.playing,false)
+  assert.deepEqual(reports,[])
+  assert.ok(commands.every(c=>c[1]==='stop'))
+})
+test('repeat one gets a fresh playback generation',async t=>{
+  const {player, emit, reports}=setup(t)
+  await player.playQueue(songs)
+  player.repeat='one'
+  emit(1,100,'ended')
+  await Promise.resolve()
+  emit(2,26)
+  assert.deepEqual(reports,['first','first'])
 })

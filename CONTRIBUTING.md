@@ -3,7 +3,7 @@
 Merci de proposer une issue avant une modification importante.
 
 1. Créer une branche depuis `main`.
-2. Utiliser Node.js 24.11+ et lancer `npm install`.
+2. Installer Rust stable, les dépendances natives du README et Node.js 24.11+, puis lancer `npm ci`.
 3. Vérifier `npm run typecheck`, `npm test` et `npm run build`.
 4. Ouvrir une pull request expliquant les changements et les tests effectués.
 

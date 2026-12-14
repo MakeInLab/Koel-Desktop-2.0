@@ -42,3 +42,6 @@ window-bounds.json
 .vscode/
 .idea/
 __pycache__/
+target/
+src-tauri/gen/
+artifacts/

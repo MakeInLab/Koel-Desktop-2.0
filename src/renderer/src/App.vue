@@ -7,7 +7,6 @@ import { usePreferencesStore } from './stores/preferences'
 import { useKoelStore } from './stores/koel'
 import { usePlayerStore } from './stores/player'
 import { useAppUpdatesStore } from './stores/app-updates'
-import type { PresenceSnapshot } from '../../shared/native'
 import { APP_VERSION } from '../../shared/version'
 
 const route = useRoute()
@@ -21,41 +20,19 @@ const maximized = ref(false)
 let offMaximized: () => void = () => {}
 const miniMode = ref(false)
 let offMiniMode: () => void = () => {}
-let offActions: () => void = () => {}
-let lastSent = 0
+
 
 function minimizeWindow(): void { window.desktop.minimize() }
 function maximizeWindow(): void { window.desktop.toggleMaximize() }
 function closeWindow(): void { window.desktop.close() }
 
-function sendPlayback(): void {
-  const song = player.currentSong
-  const snapshot: PresenceSnapshot = {
-    song: song ? { id: song.id, title: song.title, artist: song.artist, album: song.album, duration: song.duration } : null,
-    playing: player.playing,
-    time: player.currentTime,
-    duration: player.duration
-  }
-  window.desktop.native.setPlayback(snapshot)
-}
-
 watch(() => koel.session, session => {
   if (session) player.restoreForServer(session.url, session.user.id)
   else player.detachServer()
 })
-watch(() => [player.currentSong?.id, player.playing, player.duration], () => { lastSent = Date.now(); sendPlayback() })
-watch(() => player.currentTime, () => { if (Date.now() - lastSent > 8000) { lastSent = Date.now(); sendPlayback() } })
-
-onUnmounted(() => { offActions(); offMiniMode(); offMaximized() })
+onUnmounted(() => { offMiniMode(); offMaximized() })
 onMounted(async () => {
   try {
-    offActions = window.desktop.native.onPlayerAction(action => {
-      if (action === 'toggle') void player.toggle()
-      else if (action === 'next') void player.next()
-      else if (action === 'previous') void player.previous()
-      else if (action === 'play' && !player.playing) void player.toggle()
-      else if (action === 'pause' && player.playing) void player.toggle()
-    })
     offMiniMode = window.desktop.native.onMiniMode(active => { miniMode.value = active })
     miniMode.value = await window.desktop.native.getMiniMode()
     offMaximized = window.desktop.onMaximizedChange(value => { maximized.value = value })
@@ -65,9 +42,9 @@ onMounted(async () => {
     version.value = info.version
     void appUpdates.check()
     await koel.restore()
-    sendPlayback()
+
   } catch {
-    koel.error = 'Electron est nécessaire pour accéder au serveur.'
+    koel.error = 'Initialisation du client natif impossible.'
   }
 })
 

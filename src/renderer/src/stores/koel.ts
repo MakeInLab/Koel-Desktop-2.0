@@ -122,8 +122,10 @@ export const useKoelStore = defineStore('koel', () => {
   async function search(query: string): Promise<KoelSearchResult> { return window.desktop.koel.search(query) }
   async function logout(): Promise<void> {
     busy.value = true; empty(); session.value = null
+    error.value = ''
     try { await window.desktop.koel.logout() }
-    finally { awaiting2FA.value = false; error.value = ''; busy.value = false }
+    catch (e) { error.value = message(e) }
+    finally { awaiting2FA.value = false; busy.value = false }
   }
   return { session, songs, albums, artists, playlists, nextPage, albumNextPage, artistNextPage, total,
     busy, canRetryRestore, loadingSongs, loadingAlbums, loadingArtists, loadingPlaylists, awaiting2FA, error, connected,
